@@ -19,6 +19,19 @@
 @media(max-width:600px){.feedback{padding:11px}.solution{padding:9px}.feedback .key{font-size:17px}.feedback p{font-size:14px}.feedback .tools{gap:6px}.feedback .tools button{padding:9px 10px}}
 
 .modeCard{border:1px solid #dce9e5;border-radius:18px;padding:16px;margin-top:13px;background:#f7fbfa}.modeCard h3{margin-bottom:3px}.modeCard p{font-size:14px;font-weight:500;color:#466c6c}.modeCard .row{flex-wrap:wrap}.modeCard .row button{flex:1}.modeCard progress{margin:0 0 12px}.pillType{display:inline-block;border-radius:20px;background:#e0f4ed;color:#126b58;padding:4px 10px;font-size:12px}.pillType.practice{background:#ffeec9;color:#805917}.pillType.draw{background:#e7e6ff;color:#515a9e}.sourceImg{background:white;border:1px solid #e2ecea;border-radius:12px;padding:5px;margin:8px 0 14px;max-height:310px!important}.chemControls{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0}.chemTool{border:1px solid #cbded9;background:white;box-shadow:none;padding:7px 12px;border-radius:10px;font-size:13px}.chemTool.active{background:#167c69;color:white;border-color:#167c69}.builder{margin:13px 0;border:1px solid #d5e8e2;background:#f7fbfa;padding:12px;border-radius:15px}.builderHelp{font-size:13px;font-weight:500;color:#446762}.builder .row{margin:8px 0}.builder .row button{white-space:nowrap}#chemPad{display:block;width:100%;max-height:440px;aspect-ratio:3/2;background:#fcfefd;border:1px solid #b7d6ce;border-radius:13px;touch-action:none;user-select:none;cursor:crosshair}.chemAnswer{display:block;width:100%;max-height:240px;background:#fcfefd;border:1px solid #daebe5;border-radius:11px;margin:8px 0}.questionMeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:13px}.questionMeta i{margin-left:auto}.stage small:last-child{display:block}.stage strong{min-height:0}.builder.locked button{pointer-events:none;opacity:.55}.builder.locked #chemPad{pointer-events:none}.key small{font-size:12px}.actionRow{display:flex;flex-wrap:wrap;gap:8px}.actionRow button{flex:1;min-width:120px}.sourceHint{font-size:12px;color:#527571}@media(max-width:600px){.chemControls{gap:4px}.chemTool{padding:7px 9px;font-size:12px}.builder{padding:8px}.builder .mini{padding:6px 8px}.modeCard{padding:12px}.questionMeta i{font-size:13px}.sourceImg{max-height:230px!important}.chemAnswer{max-height:190px}}
+
+/* Context for an individual step, shown before the answer controls. */
+.priorCard{border:1px solid #b8ddd1;border-radius:15px;background:#f2faf7;padding:12px;margin:12px 0}
+.priorTitle{font-size:13px;color:#27665a;margin:0 0 8px;font-weight:800}
+.priorInputs{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.priorInput{flex:1 1 180px;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid #d9e8e1;background:#fcfefd;text-align:center;overflow-wrap:anywhere}
+.priorLabel{display:block;font-weight:800;color:#2b6f60;font-size:13px;margin-bottom:4px}
+.priorFormula{display:block;font-size:16px;line-height:1.55;font-weight:700}
+.priorDiagram{display:block;width:100%;height:130px;margin:auto;max-width:330px}
+.priorInput .fragment{display:block;margin:4px auto;max-width:180px}
+.priorArrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:9px 0 0;font-size:14px;text-align:center;color:#325d57}
+.priorArrow strong{padding:3px 10px;border-radius:8px;background:#fff;border:1px dashed #82aca0;color:#174c43}
+@media(max-width:600px){.priorCard{padding:10px}.priorInput{padding:7px 8px}.priorDiagram{height:117px}.priorArrow{font-size:13px}.priorFormula{font-size:15px}}
 </style>
 <main><header><button id=logo onclick="islandHome()"><b>⌬</b> 反応の島</button><span id=score></span><button onclick="book()">資料室 ↗</button></header><div class="rankbar"><button id="badge" onclick="rankOpen(true)">名前を設定</button><button class="mini" onclick="settings()">共有・設定</button><button id="trophy" onclick="rankOpen()">🏆 ランキング</button></div><div id=app></div><small id=alert></small></main>
 <dialog id="rankBox"><div class="row topbar"><h2>🏆 ランキング</h2><button class=mini onclick="$('rankBox').close()">閉じる ✕</button></div><div id=rankBody></div></dialog><dialog id=viewer><div class=row><span id=title></span><button class=mini onclick="viewer.close()">閉じる ✕</button></div><small>図をタップして拡大・縮小</small><div id=pages></div></dialog>
@@ -73,9 +86,20 @@ function review(mode='pending',chapter=0){
 let roundMiss=[],returnChapter=0;function run(a,l,n=0){if(!a.length)return;roundMiss=[];queue=a.slice();label=l;returnChapter=n;index=hits=combo=0;ask()}
 function crop(n,source){return source?`<img class=sourceImg alt="配布資料の該当箇所（タップで拡大）" onclick="view(${n},2,'${source}')" src="/${source}.webp"><small class=sourceHint>配布資料の該当箇所・タップで拡大</small>`:''}
 function backAction(){return label.startsWith('復習')?'review(listMode,chapterFilter)':returnChapter?'start('+returnChapter+')':'islandHome()'}
-function ask(){locked=false;let q=queue[index],{n,v,kind,mode,source}=q,opts=kind==='choice'?shuffle(v.slice(1,4)):[];show(`<div class=card><div class=row><button class=mini onclick="${backAction()}">‹ ${label.startsWith('復習')?'一覧':'戻る'}</button><span class=tiny>${label}</span><b>${index+1}/${queue.length}</b></div><progress value="${index}" max="${queue.length}"></progress><div class=questionMeta><span class="pillType ${mode==='practice'?'practice':''}">${mode==='basic'?(q.supplement?'基本・理解確認':'基本・配布資料'):'練習・類題'}</span><span class="pillType ${kind==='draw'?'draw':''}">${kind==='draw'?'✎ 構造式採点':'三択'}</span><i>⚡ ${combo} 連続</i></div><h2 class=question>${v[0]}</h2>${crop(n,source)}${kind==='draw'?builderMarkup():opts.map((o,i)=>`<button class=opt onclick="answer(this)"><b>${'ABC'[i]}</b><span>${o}</span></button>`).join('')}<div id=fb></div><div class=tools id=refs>${mode==='basic'?docs(n,false):''}</div></div>`);if(kind==='draw')initBuilder()}
-function excerpt(key){
- return (regions[key]||[]).map(([file,x,y,w,h,W,H])=>`<span class="fragment" style="aspect-ratio:${w}/${h};--normal:${Math.max(175,w*.85)}px;--large:${Math.max(280,w*1.35)}px"><img alt="授業の略解の該当部分" src="/${file}.webp" style="width:${100*W/w}%;left:${-100*x/w}%;top:${-100*y/h}%"></span>`).join('')
+function priorStructure(q){
+ const c=q.context;if(!c)return '';
+ const items=c.inputs.map(p=>'<div class=priorInput><span class=priorLabel>'+escChem(p.label)+'</span><span class=priorFormula>'+escChem(p.formula)+'</span>'+(p.region?excerpt(p.region,'直前の化合物の立体構造'):p.graph?'<svg class=priorDiagram viewBox="0 0 340 170" role=img aria-label="'+escChem(p.label+' の構造式')+'">'+chemSVG(p.graph,solutionPositions(p.graph,340,170))+'</svg>':'')+'</div>').join('');
+ const label=c.reverse?'逆算の手がかり：既知の生成物':'直前の化合物の構造式';
+ const known=c.inputs.map(p=>escChem(p.label)).join(' ＋ ');
+ const target='<strong>'+escChem(c.target)+' ?</strong>';
+ const reagent='<span>'+escChem(c.reagents)+'</span>';
+ const asksReagent=c.reagents==='試薬 ?';
+ const arrow=asksReagent?known+' → '+target:c.reverse?target+' → '+reagent+' → '+known:known+' → '+reagent+' → '+target;
+ return '<section class=priorCard aria-label="'+label+'"><div class=priorTitle>'+label+'</div><div class=priorInputs>'+items+'</div><div class=priorArrow>'+arrow+'</div></section>';
+}
+function ask(){locked=false;let q=queue[index],{n,v,kind,mode,source}=q,opts=kind==='choice'?shuffle(v.slice(1,4)):[];show(`<div class=card><div class=row><button class=mini onclick="${backAction()}">‹ ${label.startsWith('復習')?'一覧':'戻る'}</button><span class=tiny>${label}</span><b>${index+1}/${queue.length}</b></div><progress value="${index}" max="${queue.length}"></progress><div class=questionMeta><span class="pillType ${mode==='practice'?'practice':''}">${mode==='basic'?(q.supplement?'基本・理解確認':'基本・配布資料'):'練習・類題'}</span><span class="pillType ${kind==='draw'?'draw':''}">${kind==='draw'?'✎ 構造式採点':'三択'}</span><i>⚡ ${combo} 連続</i></div><h2 class=question>${v[0]}</h2>${priorStructure(q)}${crop(n,source)}${kind==='draw'?builderMarkup():opts.map((o,i)=>`<button class=opt onclick="answer(this)"><b>${'ABC'[i]}</b><span>${o}</span></button>`).join('')}<div id=fb></div><div class=tools id=refs>${mode==='basic'?docs(n,false):''}</div></div>`);if(kind==='draw')initBuilder()}
+function excerpt(key,alt="授業の略解の該当部分"){
+ return (regions[key]||[]).map(([file,x,y,w,h,W,H])=>`<span class="fragment" style="aspect-ratio:${w}/${h};--normal:${Math.max(175,w*.85)}px;--large:${Math.max(280,w*1.35)}px"><img alt="${escChem(alt)}" src="/${file}.webp" style="width:${100*W/w}%;left:${-100*x/w}%;top:${-100*y/h}%"></span>`).join('')
 }
 function solution(key,title){
  if(!regions[key])return '';return `<button type=button class=solution onclick="enlarge('${key}')" aria-label="この問題の略解を拡大"><span class=row><b>授業の略解　${title}</b><span class=zoomLabel>＋ 拡大</span></span>${excerpt(key)}</button>`

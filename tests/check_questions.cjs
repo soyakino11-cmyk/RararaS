@@ -20,4 +20,33 @@ vm.runInContext("review()",ctx);assert(el('app').innerHTML.includes('問1(1)'));
 vm.runInContext("run([reviewList[0]],'復習・１問');finishAnswer(true,queue[0].v[1]);",ctx);assert.equal(vm.runInContext('s.miss.length',ctx),0);
 vm.runInContext("startMode(2,'basic','draw');Object.assign(builder,queue[0].graph,{pos:solutionPositions(queue[0].graph)});submitStructure()",ctx);assert(el('fb').innerHTML.includes('正解　＋'));
 vm.runInContext('chapterTest(13)',ctx);assert.equal(vm.runInContext('queue.length',ctx),10);assert.equal(vm.runInContext("queue.filter(q=>q.kind==='draw').length",ctx),3);
-console.log('PASS 251 questions, 97 graphs, sources, answers, home, modes, draw grading, review, mixed test');
+
+const contexts=vm.runInContext('reactionContext',ctx);
+assert.equal(Object.keys(contexts).length,50);
+for(const [id,c] of Object.entries(contexts)){
+ const q=all.find(q=>q.id===id);assert(q&&q.context,id);assert(c.inputs.length&&c.target&&c.reagents,id);
+ for(const input of c.inputs){
+  assert(input.formula&&input.label,id);
+  if(input.region)assert(regions[input.region],id);
+  if(q.graph&&input.graph)assert(!match(q.graph,input.graph),'Context must not reveal the target structure: '+id);
+ }
+}
+for(const [id,formula,target] of [
+ ['bd10-38','OHC–(CH₂)₃–COOH','I ?'],
+ ['bd10-37','HOOC–(CH₂)₃–','H ?'],
+ ['bd10-39','HO–(CH₂)₄–','K ?'],
+ ['bd4-10','p-(t-BuMe₂Si–O)','F ?'],
+ ['bd9-34','オキシム','D ?'],
+ ['bd8-27','Et₂C(OH)–C≡N','D ?']
+]){
+ vm.runInContext("run([all.find(q=>q.id==="+JSON.stringify(id)+")],'単問テスト')",ctx);
+ const html=el('app').innerHTML;
+ assert(html.includes('直前の化合物の構造式')&&html.includes(formula)&&html.includes(target),id);
+ assert(html.indexOf('priorCard')<html.indexOf('sourceImg'),id);
+}
+vm.runInContext("run([all.find(q=>q.id==='bd5-16')],'復習・１問')",ctx);
+assert(el('app').innerHTML.includes('逆算の手がかり'));
+vm.runInContext("run([all.find(q=>q.id==='2-0')],'単問テスト')",ctx);
+assert(!el('app').innerHTML.includes('priorCard'));
+console.log('PASS 251 questions, 97 graphs, sources, answers, home, modes, draw grading, review, mixed test, 50 independent reaction contexts');
+

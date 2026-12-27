@@ -182,6 +182,47 @@ const practiceDraw = `
 14|N-メチルベンズアミドの LiAlH₄ 還元生成物を描け。|CNCc1ccccc1|PhCH₂NHCH₃|C=O が CH₂ になり C–N が残る。
 14|DMF と EtMgBr の酸処理後の有機生成物を描け。|CCC=O|CH₃CH₂CHO|DMF のホルミル炭素に Et 基が加わる。
 `.trim().split('\n');
+// Independent questions from a multi-step scheme need the already-known structure,
+// not the answer to the current question. Labels refer to the original handout.
+const reactionContext = {};
+function addContext(ids,target,reagents,inputs,reverse=false){
+ for(const id of ids.split(' '))reactionContext[id]={target,reagents,inputs:inputs.map(([label,formula,smiles,region])=>({label,formula,graph:smiles?parseMol(smiles):null,region})),reverse};
+}
+addContext('2-5 bd2-5','X','CH₃CHO → NH₄Cl 水溶液',[['直前の化合物','Ph–C≡C–MgBr']]);
+addContext('bd3-9','I','1) MeMgBr　2) H₃O⁺',[['直前のエステル','Ph–C(=O)–OCH₃','COC(=O)c1ccccc1']]);
+addContext('4-1','C','1) CH₃CHO　2) H₃O⁺',[['B','p-(t-BuMe₂Si–O)–C₆H₄–MgBr']]);
+addContext('4-2','D','PCC / CH₂Cl₂',[['C','p-(t-BuMe₂Si–O)–C₆H₄–CH(OH)CH₃','CC(O)c1ccc(O[Si](C)(C)C(C)(C)C)cc1']]);
+addContext('4-3 bd4-10','F','F⁻ / H₂O',[['E','p-(t-BuMe₂Si–O)–C₆H₄–C(OH)(CH₃)CH₂CH₃','CCC(O)(C)c1ccc(O[Si](C)(C)C(C)(C)C)cc1']]);
+addContext('5-5 bd5-16','A','mCPBA → MeMgBr → 酸処理',[['B','(CH₃)₂C(OH)CH₂CH₃','CCC(O)(C)C']],true);
+addContext('6-3','酸化試薬','試薬 ?',[['経路①のアルコール','シクロヘキシル–CH₂OH','OCC1CCCCC1']]);
+addContext('6-4','生成物','1) 過剰 MeMgBr　2) H₃O⁺',[['経路①のエステル','CH₃CH₂CH₂–C(=O)–OCH₃','CCCC(=O)OC']]);
+addContext('6-5','反応試薬','試薬 ?',[['経路②の酸塩化物','CH₃CH₂CH₂–C(=O)–Cl','CCCC(=O)Cl']]);
+addContext('bd6-17','最終ケトン','CH₃CN → H₃O⁺',[['経路①の Grignard 試薬','(CH₃)₃C–MgBr']]);
+addContext('bd6-18','最終アルデヒド','PCC / CH₂Cl₂',[['経路①のアルコール','シクロヘキシル–CH₂OH','OCC1CCCCC1']]);
+addContext('bd6-19','最終ケトン','1) Me₂CuLi　2) H₃O⁺',[['経路②の酸塩化物','CH₃CH₂CH₂–C(=O)–Cl','CCCC(=O)Cl']]);
+addContext('7-1 bd7-21','E','H₂SO₄ / 加熱',[['C','(CH₃)₃C–OH','CC(O)(C)C']]);
+addContext('7-2 bd7-22','D','LiAlH₄ → 酸処理',[['F','CH₃CH₂CH₂CH₂–OH','CCCCO']],true);
+addContext('bd7-23','A','mCPBA → 加水分解・中和',[['C','(CH₃)₃C–OH','CC(O)(C)C'],['D','CH₃CH₂CH₂–COOH','CCCC(=O)O']],true);
+addContext('8-1 bd8-25','B','Dess–Martin 酸化',[['A','CH₃CH₂–CH(OH)–CH₂CH₃','CCC(O)CC']]);
+addContext('8-2 bd8-26','C','NaCN / H₂SO₄',[['B','CH₃CH₂–C(=O)–CH₂CH₃','CCC(=O)CC']]);
+addContext('bd8-27','D','1) LiAlH₄　2) H₂O',[['C','Et₂C(OH)–C≡N','CCC(O)(C#N)CC']]);
+addContext('8-3 bd8-28','E','NaNO₂ / HCl',[['D','Et₂C(OH)–CH₂NH₂','CCC(O)(CN)CC']]);
+addContext('8-4 bd8-29','生成物','CH₃NH₂',[['出発ケトン','CH₃CH₂–C(=O)–CH₂CH₃','CCC(=O)CC']]);
+addContext('8-5','生成物','ピロリジン',[['出発ケトン','CH₃CH₂–C(=O)–CH₂CH₃','CCC(=O)CC']]);
+addContext('9-1 bd9-31','還元生成物','NaOH / 加熱',[['A','シクロペンタン環 C=NNH₂','NN=C1CCCC1']]);
+addContext('9-2 bd9-33','B','PCC',[['A','(CH₃)₃C–CH(OH)–CH₃','CC(O)C(C)(C)C']]);
+addContext('9-3','C','NH₂OH',[['B','(CH₃)₃C–C(=O)–CH₃','CC(=O)C(C)(C)C']]);
+addContext('9-4 bd9-34','D','H₂SO₄',[['C','オキシム（立体配置は構造図の通り）',null,'q9-3']]);
+addContext('10-1','B','BuLi',[['A','[Ph₃P⁺–CH₃] Br⁻']]);
+addContext('10-3 bd10-36','D','Wittig 反応',[['B','Ph₃P=CH₂'],['C','Ph–C(=O)–CH₃','CC(=O)c1ccccc1']]);
+addContext('bd10-37','H','H₃O⁺',[['G','HOOC–(CH₂)₃–（環状アセタール）','O=C(O)CCCC1OCCO1']]);
+addContext('bd10-38','I','1) NaBH₄　2) H₃O⁺',[['H','OHC–(CH₂)₃–COOH','O=CCCCC(=O)O']]);
+addContext('bd10-39','K','H₃O⁺',[['J','HO–(CH₂)₄–（環状アセタール）','OCCCCC1OCCO1']]);
+addContext('12-4','還元試薬','試薬 ?',[['C','Ph–C(=O)–OCH₃','COC(=O)c1ccccc1']]);
+addContext('bd12-46','D','1) DIBAL-H　2) H₃O⁺ / 加熱',[['C','Ph–C(=O)–OCH₃','COC(=O)c1ccccc1']]);
+addContext('bd12-47','K','1) LiAlH₄　2) H₂O',[['ニトリル','Ph–CH₂CH₂–C≡N','N#CCCc1ccccc1']]);
+addContext('14-1 bd14-52','D','1) LiAlH₄　2) H₂O',[['C','CH₃CH₂–C(=O)–NH–CH₂CH₂CH₃','CCC(=O)NCCC']]);
+addContext('14-3 bd14-54','F','1) MeMgBr　2) H₃O⁺',[['E','Ph–CHO','O=Cc1ccccc1']]);
 function buildQuestions(){
  let old=Object.keys(raw).flatMap(n=>raw[n].split('\n').map((line,j)=>({n:+n,j,id:n+'-'+j,v:line.split('|'),mode:'basic',kind:'choice',source:'q'+n+'-'+j,sol:'q'+n+'-'+j})));
  // Avoid question crops that actually contain an answer or illustrate a different general concept.
@@ -191,5 +232,5 @@ function buildQuestions(){
   if(kind==='draw')return {n:+n,id,mode,kind,v:[v[0],v[2],'','',v[3]],graph:parseMol(v[1]),source:v[4]||'',sol:v[5]||''};
   return {n:+n,id,mode,kind,v:v.slice(0,5),source:v[5]||'',sol:v[6]||''}
  });
- return [...old,...convert(basicChoice,'basic','choice','bc'),...convert(basicDraw,'basic','draw','bd'),...convert(practiceChoice,'practice','choice','pc'),...convert(practiceDraw,'practice','draw','pd')].sort((a,b)=>a.n-b.n)
+ return [...old,...convert(basicChoice,'basic','choice','bc'),...convert(basicDraw,'basic','draw','bd'),...convert(practiceChoice,'practice','choice','pc'),...convert(practiceDraw,'practice','draw','pd')].map(q=>({...q,context:reactionContext[q.id]||null})).sort((a,b)=>a.n-b.n)
 }
