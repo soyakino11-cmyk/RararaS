@@ -3,6 +3,7 @@ import os,json,time,datetime,threading,re,hashlib,unicodedata,sqlite3
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+from chemgrade import equal_graph
 
 ROOT=Path(__file__).resolve().parent
 answers=json.loads((ROOT/'keys.json').read_text())
@@ -42,7 +43,9 @@ def rank(token,data):
    elif data.get('type')=='answer':
     q=data.get('q')
     if uid not in records:return 409,{'message':'名前を再登録してください。'}
-    if not isinstance(q,str) or q not in answers or answers[q]!=data.get('choice'):return 400,{'message':'解答を確認できませんでした。'}
+    if not isinstance(q,str) or q not in answers:return 400,{'message':'解答を確認できませんでした。'}
+    expected=answers[q];choice=data.get('choice')
+    if not (equal_graph(choice,expected) if isinstance(expected,dict) else choice==expected):return 400,{'message':'解答を確認できませんでした。'}
     added=p['solves'].get(q)!=week
     if added:p['solves'][q]=week;save(uid,p)
     return 200,dict(added=added,week=week)
@@ -83,3 +86,4 @@ if __name__=='__main__':
  port=int(os.environ.get('PORT','8080'))
  print(f'http://localhost:{port}/',flush=True)
  ThreadingHTTPServer(('0.0.0.0' if os.environ.get('PORT') else '127.0.0.1',port),Handler).serve_forever()
+

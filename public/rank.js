@@ -54,7 +54,7 @@ function drawBoard(){
  <div class=segments>${['weekly','total'].map((k,i)=>`<button class="${period===k?'dark':''}" onclick="period='${k}';drawBoard()">${i?'通算':'今週'}</button>`).join('')}</div>
  <div class=row><small>${period==='weekly'?boardData.week+' 〜（月曜 0時・日本時間）':'登録後の全期間'}　${rows.length}名</small><button class=mini onclick="rankOpen()">更新 ↻</button></div>
  ${rows.map(tile).join('')||'<p class=empty>まだ参加者はいません。<br>名前の設定から参加できます。</p>'}
- <small>登録後に正解した三択問題を、期間ごとに１問１点で集計します。復習や総合テストも対象です。同点は同順位です。XPと手書き演習は順位に影響しません。</small>
+ <small>登録後に正解した三択・構造式問題を、期間ごとに１問１点で集計します。復習や総合テストも対象です。同点は同順位です。XPと採点なしの手書き原題演習は順位に影響しません。</small>
  <div class=tools><button class=mini onclick="$('rankBox').close()">学習に戻る</button>${me?.active?'<button class=primary onclick="$(\'rankBox\').close();mix()">10問に挑戦 ▶</button>':'<button class=primary onclick="profileForm()">参加設定へ</button>'}</div>`
 }
 function recordAnswer(q,choice){
@@ -65,3 +65,4 @@ function recordAnswer(q,choice){
  }).catch(()=>{if($('rankFeedback'))$('rankFeedback').textContent='記録を送信できませんでした。再度正解すると登録できます。'})
 }
 rankQueue=rankApi().then(data=>{boardData=data;renderBadge()}).catch(()=>{})
+
