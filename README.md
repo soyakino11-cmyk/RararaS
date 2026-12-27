@@ -3,3 +3,5 @@
 
 Python 3.11以降で python build.py を実行して教材画像を復元し、python server.py で起動します。ローカルの順位表はSQLiteに保存されます。共有サーバーでRedisを使う場合は pip install -r requirements.txt でインストールし、REDIS_URL を環境変数で設定してください。学習記録や手書きメモはブラウザ側に保存されます。
 
+
+模範解答と直前の構造式は、一般的な骨格式（炭素の折れ点・端点、明示したヘテロ原子、正しい結合次数）を使います。座標は `public/depictions.js` に収録し、問題を追加した場合は `python scripts/make_depictions.py`（Node.js も必要）で再生成します。交差や原子・結合の過度な接近を検査し、採点キー自体には変更を加えません。

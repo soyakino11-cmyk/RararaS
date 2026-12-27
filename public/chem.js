@@ -65,26 +65,100 @@ function chemSVG(g,pos,selected=-1,interactive=false){
  out+=`<g ${interactive?'data-atom="'+i+'"':''}><circle cx="${x}" cy="${y}" r="${selected===i?17:11}" stroke="${selected===i?'#1a9d84':'none'}" stroke-width="2" fill="${selected===i?'#d2f6e9':'#fcfefd'}"/><text pointer-events="none" x="${x}" y="${y+5.5}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="16" fill="${color}" stroke="#fcfefd" stroke-width="3.5" paint-order="stroke" font-weight="700">${escChem(labels[i])}</text></g>`;
  }return out;
 }
-// A compact deterministic layout for model answers; the editor itself uses user-chosen coordinates.
-function solutionPositions(g,w=480,h=230){
- let n=g.atoms.length,p=g.atoms.map((_,i)=>[w/2+90*Math.cos(i*2.399),h/2+80*Math.sin(i*2.399)]);
- let rings=[],adj=Array.from({length:n},()=>[]);
- for(let [a,b] of g.bonds){adj[a].push(b);adj[b].push(a)}
- for(let root=0;root<n;root++){function find(path){if(path.length>7)return;let a=path.at(-1);
-  for(let b of adj[a]){if(b===root&&path.length>=3&&path[1]<a)rings.push(path.slice());else if(b>root&&!path.includes(b))find([...path,b])}
- }find([root])}
- rings.sort((a,b)=>a.length-b.length);let fixed=new Set();
- // Anchor one common ring to a regular polygon.
- if(rings.length){let r=rings[0],rad=45/(2*Math.sin(Math.PI/r.length));r.forEach((a,i)=>{p[a]=[w/2+rad*Math.cos(Math.PI*2*i/r.length),h/2+rad*Math.sin(Math.PI*2*i/r.length)];fixed.add(a)})}
- // Spring relaxation for side chains; uniform edge lengths, atom separation and centering.
- for(let t=0;t<300;t++){let f=Array.from({length:n},()=>[0,0]);for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){let dx=p[j][0]-p[i][0],dy=p[j][1]-p[i][1],d=Math.hypot(dx,dy)||.1,mag=600/(d*d);f[i][0]-=dx/d*mag;f[i][1]-=dy/d*mag;f[j][0]+=dx/d*mag;f[j][1]+=dy/d*mag}
- for(let [a,b] of g.bonds){let dx=p[b][0]-p[a][0],dy=p[b][1]-p[a][1],d=Math.hypot(dx,dy)||.1,mag=(d-45)*.14;f[a][0]+=dx/d*mag;f[a][1]+=dy/d*mag;f[b][0]-=dx/d*mag;f[b][1]-=dy/d*mag}
- for(let i=0;i<n;i++)if(!fixed.has(i)){p[i][0]+=Math.max(-4,Math.min(4,f[i][0]+(w/2-p[i][0])*.002));p[i][1]+=Math.max(-4,Math.min(4,f[i][1]+(h/2-p[i][1])*.002))}
- }
- let xs=p.map(a=>a[0]),ys=p.map(a=>a[1]),cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2,scale=Math.min(1.5,(w-50)/(Math.max(...xs)-Math.min(...xs)||1),(h-35)/(Math.max(...ys)-Math.min(...ys)||1));
- return p.map(([x,y])=>[(x-cx)*scale+w/2,(y-cy)*scale+h/2]);
+// Reference diagrams use verified, textbook-style 2-D coordinates, never a force
+// layout. The model answer and the preceding-structure card share this renderer.
+function referenceCoordinates(g){
+ return moleculeLayouts.get(JSON.stringify({atoms:g.atoms,bonds:g.bonds}))||null
 }
-function graphAnswer(g){return `<svg class=chemAnswer viewBox="0 0 480 230" role=img aria-label="正解の結合構造">${chemSVG(g,solutionPositions(g))}</svg>`}
+function solutionPositions(g,w=480,h=320){
+ const pts=referenceCoordinates(g);if(!pts)return [];
+ let sx=Math.max(...pts.map(p=>p[0]))-Math.min(...pts.map(p=>p[0]));
+ let sy=Math.max(...pts.map(p=>p[1]))-Math.min(...pts.map(p=>p[1]));
+ let scale=Math.min(58,(w-76)/Math.max(sx,1),(h-62)/Math.max(sy,1));
+ return pts.map(([x,y])=>[w/2+x*scale,h/2+y*scale])
+}
+function depictionRings(g){
+ const adj=g.atoms.map(()=>[]),rings=[];
+ for(const [a,b] of g.bonds){adj[a].push(b);adj[b].push(a)}
+ for(let r=0;r<adj.length;r++){
+  const walk=p=>{if(p.length>8)return;for(const b of adj[p.at(-1)]){
+   if(b===r&&p.length>=3&&p[1]<p.at(-1))rings.push(p.slice());
+   else if(b>r&&!p.includes(b))walk([...p,b])
+  }};walk([r])
+ }
+ return rings.sort((a,b)=>a.length-b.length)
+}
+function molecularSVG(g,label){
+ const coords=referenceCoordinates(g);if(!coords)return '';
+ const scale=54,pos=coords.map(([x,y])=>[x*scale,y*scale]);
+ const labels=graphLabels(g),adj=g.atoms.map(()=>[]),rings=depictionRings(g);
+ const edgeKey=(a,b)=>Math.min(a,b)+','+Math.max(a,b),orders=new Map(g.bonds.map(([a,b,k])=>[edgeKey(a,b),k]));
+ for(const [a,b] of g.bonds){adj[a].push(b);adj[b].push(a)}
+ // The aromatic six-membered ring is drawn in the usual alternating Kekulé form.
+ const aromaticDoubles=new Set();
+ for(const r of rings){if(r.length===6&&r.every((a,i)=>orders.get(edgeKey(a,r[(i+1)%r.length]))===4))
+  for(let i=0;i<r.length;i+=2)aromaticDoubles.add(edgeKey(r[i],r[(i+1)%r.length]))}
+ const extraH=[];
+ const tags=labels.map((raw,i)=>{
+  if(g.atoms[i]==='C'&&adj[i].length)return null; // ordinary line-angle notation
+  let [x,y]=pos[i];
+  // An internal NH group needs an unambiguous bond to nitrogen, not to
+  // the printed H. Draw its H explicitly in the open angle.
+  if(/^NH[+-]?$/.test(raw)&&adj[i].length>=2){
+   const a=adj[i].map(j=>Math.atan2(pos[j][1]-y,pos[j][0]-x)).sort((a,b)=>a-b);
+   let best=-1,t=0;for(let j=0;j<a.length;j++){const next=j+1<a.length?a[j+1]:a[0]+2*Math.PI,gap=next-a[j];if(gap>best){best=gap;t=a[j]+gap/2}}
+   const hx=x+32*Math.cos(t),hy=y+32*Math.sin(t);
+   extraH.push({i,x:hx,y:hy,dx:Math.cos(t),dy:Math.sin(t)});
+   raw=raw.replace('H','')
+  }
+  let text=raw.replaceAll('2','₂').replaceAll('3','₃').replaceAll('4','₄');
+  // On the left, place the indicated hydrogens to the left of the heteroatom.
+  // Keep the heteroatom itself at the end of its bond.
+  const match=text.match(/^([A-Z][a-z]?)(H[₂₃₄]?)?([+-]?)$/),left=adj[i].length===1&&pos[adj[i][0]][0]>x+12;
+  let anchor='middle',shift=0;
+  if(match&&match[2]){
+   let [,element,hydrogens,charge]=match;
+   if(left){text=hydrogens+element+charge;anchor='end';shift=element.length*5}
+   else{text=element+hydrogens+charge;anchor='start';shift=-element.length*5}
+  }
+  text=text.replaceAll('+','⁺').replaceAll('-','⁻');
+  const width=Array.from(text).reduce((v,c)=>v+('₂₃₄⁺⁻'.includes(c)?7:11),0);
+  const lo=anchor==='start'?x+shift-2:anchor==='end'?x+shift-width-2:x-width/2-2;
+  const hi=anchor==='start'?x+shift+width+2:anchor==='end'?x+shift+2:x+width/2+2;
+  return {text,anchor,shift,lo,hi,x,y}
+ });
+ // Additional clearance around printed heteroatoms; carbon vertices stay joined.
+ const trim=(i,dx,dy)=>{
+  const t=tags[i];if(!t)return 0;
+  const hor=dx>0?t.hi-t.x:t.x-t.lo;
+  return Math.min(21,Math.min(Math.max(6,hor)/Math.max(.001,Math.abs(dx)),11/Math.max(.001,Math.abs(dy)))+1)
+ };
+ const line=(x,y,u,v)=>'<line x1="'+x.toFixed(2)+'" y1="'+y.toFixed(2)+'" x2="'+u.toFixed(2)+'" y2="'+v.toFixed(2)+'"/>';
+ let lines='';
+ for(let [a,b,k] of g.bonds){
+  let [x,y]=pos[a],[u,v]=pos[b],len=Math.hypot(u-x,v-y),dx=(u-x)/len,dy=(v-y)/len;
+  let sa=trim(a,dx,dy),sb=trim(b,-dx,-dy);
+  if(k===4)k=aromaticDoubles.has(edgeKey(a,b))?2:1;
+  const r=rings.find(r=>r.some((m,j)=>edgeKey(m,r[(j+1)%r.length])===edgeKey(a,b)));
+  const make=(o,extra=0)=>line(x+dx*(sa+extra)-dy*o,y+dy*(sa+extra)+dx*o,u-dx*(sb+extra)-dy*o,v-dy*(sb+extra)+dx*o);
+  if(k===2&&r){
+   const cx=r.reduce((s,j)=>s+pos[j][0],0)/r.length,cy=r.reduce((s,j)=>s+pos[j][1],0)/r.length;
+   const sign=((cx-(x+u)/2)*(-dy)+(cy-(y+v)/2)*dx)>0?1:-1;
+   lines+=make(0)+make(sign*6.5,7)
+  }else for(const o of k===3?[-6,0,6]:k===2?[-3.5,3.5]:[0])lines+=make(o)
+ }
+ for(const h of extraH){const [x,y]=pos[h.i],sa=trim(h.i,h.dx,h.dy);lines+=line(x+h.dx*sa,y+h.dy*sa,h.x-h.dx*10,h.y-h.dy*10)}
+ const xs=pos.map(p=>p[0]).concat(extraH.map(h=>h.x)),ys=pos.map(p=>p[1]).concat(extraH.map(h=>h.y));
+ const xmin=Math.min(...xs,...tags.filter(Boolean).map(t=>t.lo))-16,xmax=Math.max(...xs,...tags.filter(Boolean).map(t=>t.hi))+16;
+ const ymin=Math.min(...ys)-23,ymax=Math.max(...ys)+23,w=Math.ceil(xmax-xmin),h=Math.ceil(ymax-ymin);
+ const text=tags.map(t=>t?'<text x="'+(t.x+t.shift).toFixed(2)+'" y="'+(t.y+6).toFixed(2)+'" text-anchor="'+t.anchor+'">'+escChem(t.text)+'</text>':'').join('')+extraH.map(h=>'<text x="'+h.x.toFixed(2)+'" y="'+(h.y+6).toFixed(2)+'" text-anchor="middle">H</text>').join('');
+ return '<svg class="moleculeDiagram" xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="'+xmin+' '+ymin+' '+w+' '+h+'" role="img" aria-label="'+escChem(label)+'"><g fill="none" stroke="#173f49" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round">'+lines+'</g><g fill="#173f49" font-family="Arial, sans-serif" font-size="19" font-weight="500">'+text+'</g></svg>'
+}
+function referenceDiagram(g,label){
+ const svg=molecularSVG(g,label);if(!svg)return '';
+ return '<button type="button" class="moleculePreview" onclick="zoomMolecule(this)" aria-label="'+escChem(label+'を拡大')+'">'+svg+'<span class="moleculeZoomHint">構造式を拡大　＋</span></button>'
+}
+function graphAnswer(g){return referenceDiagram(g,'正解の構造式')}
 let builder;
 function builderMarkup(){return `<div class="builder">
  <p class="builderHelp">原子を置く → 選択中の原子から空白をタップして結合。既存の原子をタップすると接続できます。H は自動補完。</p>

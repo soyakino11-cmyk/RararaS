@@ -32,10 +32,21 @@
 .priorArrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px;margin:9px 0 0;font-size:14px;text-align:center;color:#325d57}
 .priorArrow strong{padding:3px 10px;border-radius:8px;background:#fff;border:1px dashed #82aca0;color:#174c43}
 @media(max-width:600px){.priorCard{padding:10px}.priorInput{padding:7px 8px}.priorDiagram{height:117px}.priorArrow{font-size:13px}.priorFormula{font-size:15px}}
+
+/* Textbook-style diagrams: carbon vertices are implicit, bonds never float apart. */
+.moleculePreview{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:100%;border:1px solid #dce9e4;border-radius:12px;background:#fff;color:#245e53;padding:12px 8px 7px;margin:8px 0;font:inherit;cursor:zoom-in}
+.moleculePreview .moleculeDiagram{display:block;max-width:100%;height:auto;max-height:220px;min-height:70px}
+.moleculeZoomHint{font-size:11px;font-weight:700;color:#4e746d}
+.priorInput .moleculePreview{padding:7px 4px 4px;border:0;margin:4px 0 0;background:#fcfefd}
+.priorInput .moleculeDiagram{max-height:190px}
+.moleculeZoomSheet{background:white;min-height:160px;padding:16px 8px;display:flex;align-items:center;justify-content:center;overflow:auto}
+.moleculeZoomSheet .moleculeDiagram{width:min(100%,900px);height:auto;max-height:62vh;flex-shrink:0}
+.moleculeZoomSheet.magnified{justify-content:flex-start}.moleculeZoomSheet.magnified .moleculeDiagram{width:max(100%,720px);max-height:none}.moleculeZoomControls{text-align:center;margin:8px 0}
+@media(max-width:600px){.moleculePreview .moleculeDiagram{max-height:195px}.moleculeZoomSheet{padding:12px 4px}.moleculeZoomHint{font-size:12px}}
 </style>
 <main><header><button id=logo onclick="islandHome()"><b>⌬</b> 反応の島</button><span id=score></span><button onclick="book()">資料室 ↗</button></header><div class="rankbar"><button id="badge" onclick="rankOpen(true)">名前を設定</button><button class="mini" onclick="settings()">共有・設定</button><button id="trophy" onclick="rankOpen()">🏆 ランキング</button></div><div id=app></div><small id=alert></small></main>
 <dialog id="rankBox"><div class="row topbar"><h2>🏆 ランキング</h2><button class=mini onclick="$('rankBox').close()">閉じる ✕</button></div><div id=rankBody></div></dialog><dialog id=viewer><div class=row><span id=title></span><button class=mini onclick="viewer.close()">閉じる ✕</button></div><small>図をタップして拡大・縮小</small><div id=pages></div></dialog>
-<script src="/solutions.js"></script><script src="/data.js"></script><script src="/chem.js"></script><script src="/questions.js"></script><script>
+<script src="/solutions.js"></script><script src="/data.js"></script><script src="/depictions.js"></script><script src="/chem.js"></script><script src="/questions.js"></script><script>
 const $=id=>document.getElementById(id),app=$('app'),viewer=$('viewer'),all=buildQuestions(),unit=n=>units.find(u=>u[0]==n),by=n=>all.filter(q=>q.n==n),shuffle=a=>{a=a.slice();for(let j=a.length-1;j>0;j--){let k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a}
 let s={won:[],miss:[],xp:0,best:0,notes:{}},queue,index,combo,hits,locked,label,pen=[],task=0
 try{Object.assign(s,JSON.parse(localStorage.reef3||'{}'))}catch{}
@@ -86,9 +97,21 @@ function review(mode='pending',chapter=0){
 let roundMiss=[],returnChapter=0;function run(a,l,n=0){if(!a.length)return;roundMiss=[];queue=a.slice();label=l;returnChapter=n;index=hits=combo=0;ask()}
 function crop(n,source){return source?`<img class=sourceImg alt="配布資料の該当箇所（タップで拡大）" onclick="view(${n},2,'${source}')" src="/${source}.webp"><small class=sourceHint>配布資料の該当箇所・タップで拡大</small>`:''}
 function backAction(){return label.startsWith('復習')?'review(listMode,chapterFilter)':returnChapter?'start('+returnChapter+')':'islandHome()'}
+function zoomMolecule(button){
+ $('title').textContent='構造式（骨格式）';
+ const svg=button.querySelector('svg');
+ $('pages').innerHTML='<div class="moleculeZoomControls"><button class=mini type=button onclick="toggleMoleculeZoom(this)" aria-pressed=false>さらに拡大 ＋</button></div><div class="moleculeZoomSheet">'+svg.outerHTML+'</div><small style="display:block;text-align:center;margin:12px">折れ点と線の端は炭素を表します。炭素上の水素は省略しています。</small>';
+ if(!viewer.open)viewer.showModal();
+ $('pages').scrollTo(0,0)
+}
+function toggleMoleculeZoom(button){
+ const enlarged=$('pages').querySelector('.moleculeZoomSheet').classList.toggle('magnified');
+ button.textContent=enlarged?'縮小 −':'さらに拡大 ＋';
+ button.setAttribute('aria-pressed',String(enlarged))
+}
 function priorStructure(q){
  const c=q.context;if(!c)return '';
- const items=c.inputs.map(p=>'<div class=priorInput><span class=priorLabel>'+escChem(p.label)+'</span><span class=priorFormula>'+escChem(p.formula)+'</span>'+(p.region?excerpt(p.region,'直前の化合物の立体構造'):p.graph?'<svg class=priorDiagram viewBox="0 0 340 170" role=img aria-label="'+escChem(p.label+' の構造式')+'">'+chemSVG(p.graph,solutionPositions(p.graph,340,170))+'</svg>':'')+'</div>').join('');
+ const items=c.inputs.map(p=>'<div class=priorInput><span class=priorLabel>'+escChem(p.label)+'</span><span class=priorFormula>'+escChem(p.formula)+'</span>'+(p.region?excerpt(p.region,'直前の化合物の立体構造'):p.graph?referenceDiagram(p.graph,p.label+' の構造式'):'')+'</div>').join('');
  const label=c.reverse?'逆算の手がかり：既知の生成物':'直前の化合物の構造式';
  const known=c.inputs.map(p=>escChem(p.label)).join(' ＋ ');
  const target='<strong>'+escChem(c.target)+' ?</strong>';

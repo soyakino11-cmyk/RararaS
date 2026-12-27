@@ -1,7 +1,7 @@
-const cacheName='island-v3'
+const cacheName='island-v4'
 self.oninstall=e=>e.waitUntil((async()=>{
 const cache=await caches.open(cacheName)
-await cache.addAll(['/','/app.webmanifest','/rank.js','/data.js','/chem.js','/questions.js','/solutions.js','/tools.js','/icon192.png','/icon512.png'])
+await cache.addAll(['/','/app.webmanifest','/rank.js','/data.js','/depictions.js','/chem.js','/questions.js','/solutions.js','/tools.js','/icon192.png','/icon512.png'])
 let list=await (await fetch('/assets.json')).json()
 for(let i=0;i<list.length;i+=6)await cache.addAll(list.slice(i,i+6))
 await self.skipWaiting()

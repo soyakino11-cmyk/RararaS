@@ -1,6 +1,6 @@
 const fs=require('fs'),vm=require('vm'),assert=require('assert');
 const ctx={};vm.createContext(ctx);
-for(const f of ['data.js','chem.js','solutions.js','questions.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),ctx);
+for(const f of ['data.js','depictions.js','chem.js','solutions.js','questions.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),ctx);
 const all=vm.runInContext('buildQuestions()',ctx),regions=vm.runInContext('regions',ctx),match=vm.runInContext('sameMol',ctx),keys=JSON.parse(fs.readFileSync('keys.json','utf8'));
 assert.equal(new Set(all.map(q=>q.id)).size,251);assert.equal(Object.keys(keys).length,all.length);
 for(let q of all){assert(q.v[0]&&q.v[1]&&q.v[4],q.id);if(q.source)assert(fs.existsSync('public/'+q.source+'.webp'),q.id);if(q.sol)assert(regions[q.sol],q.id);
@@ -48,5 +48,39 @@ vm.runInContext("run([all.find(q=>q.id==='bd5-16')],'復習・１問')",ctx);
 assert(el('app').innerHTML.includes('逆算の手がかり'));
 vm.runInContext("run([all.find(q=>q.id==='2-0')],'単問テスト')",ctx);
 assert(!el('app').innerHTML.includes('priorCard'));
-console.log('PASS 251 questions, 97 graphs, sources, answers, home, modes, draw grading, review, mixed test, 50 independent reaction contexts');
+
+// Every displayed molecule must have a curated layout with correct, separated
+// atoms and unit-length bonds. Reject intersections of unrelated bonds.
+const coordinate=vm.runInContext('referenceCoordinates',ctx),render=vm.runInContext('molecularSVG',ctx);
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]],cross=(a,b)=>a[0]*b[1]-a[1]*b[0],distance=(a,b)=>Math.hypot(...sub(a,b));
+const side=(a,b,c)=>cross(sub(b,a),sub(c,a));
+const layoutSet=new Set();
+function verifyDiagram(g,id){
+ const p=coordinate(g);assert(p&&p.length===g.atoms.length,'missing depiction: '+id);
+ layoutSet.add(JSON.stringify(g));
+ assert(p.every(a=>a.length===2&&a.every(Number.isFinite)),id);
+ for(let i=0;i<p.length;i++)for(let j=i+1;j<p.length;j++)assert(distance(p[i],p[j])>0.67,id+' overlapping atoms');
+ for(const [a,b] of g.bonds){
+  assert(Math.abs(distance(p[a],p[b])-1)<.18,id+' wrong bond length');
+  for(const [c,d] of g.bonds){
+   if(new Set([a,b,c,d]).size!==4)continue;
+   assert(!(side(p[a],p[b],p[c])*side(p[a],p[b],p[d])< -1e-7&&side(p[c],p[d],p[a])*side(p[c],p[d],p[b])< -1e-7),id+' crossed unrelated bonds');
+  }
+ }
+ const svg=render(g,id);assert(svg.startsWith('<svg')&&svg.includes('viewBox=')&&!/NaN|Infinity/.test(svg),id+' invalid SVG');
+}
+for(const q of all){
+ if(q.graph)verifyDiagram(q.graph,q.id);
+ for(const p of q.context?.inputs||[])if(p.graph)verifyDiagram(p.graph,q.id+' known '+p.label);
+}
+assert.equal(layoutSet.size,96);
+const screenshotCase=all.find(q=>q.id==='pd1-1');
+assert.equal(screenshotCase.v[1],'(CH₃)₂CHCH₂CH₂OH');
+assert.equal(screenshotCase.graph.atoms.length,6);
+assert.equal(screenshotCase.graph.bonds.length,5);
+assert(render(screenshotCase.graph,'3-methylbutan-1-ol').includes('OH'));
+vm.runInContext("run([all.find(q=>q.id==='pd1-1')],'単問テスト');finishAnswer(true,queue[0].graph)",ctx);
+assert(el('fb').innerHTML.includes('moleculePreview')&&el('fb').innerHTML.includes('moleculeDiagram'));
+
+console.log('PASS all 251 questions, 97 graded structures, 50 reaction contexts and 96 unique diagrams: no crossed bonds or overlapping atoms');
 
