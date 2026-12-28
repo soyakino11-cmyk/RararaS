@@ -12,6 +12,12 @@ const inline=fs.readFileSync('public/index.html','utf8').match(/<script>\s*([\s\
 const elements={};const el=(id)=>elements[id]??={innerHTML:'',textContent:'',scrollIntoView(){},showModal(){},addEventListener(){},querySelectorAll(){return []},classList:{add(){}},dataset:{},value:''};
 Object.assign(ctx,{localStorage:{},scrollTo(){},document:{getElementById:el,querySelector:()=>el('progress'),querySelectorAll:()=>[]},recordAnswer(){},console});
 vm.runInContext(inline,ctx);
+Object.assign(ctx,{matchMedia:()=>({matches:true}),mountIsle(){}});
+for(const f of ['molecules.js','lab.js'])vm.runInContext(fs.readFileSync('public/'+f,'utf8'),ctx);
+vm.runInContext('islandHome()',ctx);
+// 動画・資料・3D分子・類題が全14回分そろっているか
+assert(vm.runInContext('units.every(([n])=>FILM[n]&&NOTE[n]&&MOL3[n]&&GEN[n])',ctx));
+assert(vm.runInContext('units.every(([n])=>Array.from({length:200},()=>GEN[n]()).every(q=>q.length===5&&new Set(q.slice(1,4)).size===3))',ctx));
 assert(el('app').innerHTML.includes('全251問'));
 vm.runInContext('start(2)',ctx);assert(el('app').innerHTML.includes('構造式だけ')&&el('app').innerHTML.includes('基本問題'));
 vm.runInContext("startMode(2,'basic','choice')",ctx);assert(el('app').innerHTML.includes('問1(1)'));

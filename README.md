@@ -5,3 +5,6 @@ Python 3.11以降で python build.py を実行して教材画像を復元し、p
 
 
 模範解答と直前の構造式は、一般的な骨格式（炭素の折れ点・端点、明示したヘテロ原子、正しい結合次数）を使います。座標は `public/depictions.js` に収録し、問題を追加した場合は `python scripts/make_depictions.py`（Node.js も必要）で再生成します。交差や原子・結合の過度な接近を検査し、採点キー自体には変更を加えません。
+
+## 動画と資料・3D
+`public/lab.js` に反応機構の動画(巻矢印のアニメーション)、要点、反応の早見表、終わらない類題、`public/molecules.js` に RDKit で計算した立体構造、`public/island3d.js` に3Dの島があります。3Dの表示には同梱の three.js r128(MIT License)を使います。類題は順位表・XPの対象外です。
