@@ -1,5 +1,5 @@
 """Standalone single-process game server. Optional Redis-compatible store."""
-import os,json,time,datetime,threading,re,hashlib,unicodedata,sqlite3
+import os,json,time,datetime,threading,re,hashlib,unicodedata,sqlite3,socketserver
 from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -79,11 +79,21 @@ class Handler(SimpleHTTPRequestHandler):
    data=json.loads(self.rfile.read(size))
   except ValueError:return self.send_error(400)
   self.api(data)
+class Server(ThreadingHTTPServer):
+ daemon_threads=True
+ request_queue_size=128
+ def server_bind(self):
+  # HTTPServer の既定動作はここで DNS の逆引きを待つため、応答がないと公開ポートが開かない
+  socketserver.TCPServer.server_bind(self)
+  self.server_name,self.server_port=self.server_address[:2]
 if __name__=='__main__':
  import mimetypes
  mimetypes.add_type('application/manifest+json','.webmanifest')
  mimetypes.add_type('image/webp','.webp')
- port=int(os.environ.get('PORT','8080'))
- print(f'http://localhost:{port}/',flush=True)
- ThreadingHTTPServer(('0.0.0.0' if os.environ.get('PORT') else '127.0.0.1',port),Handler).serve_forever()
+ hosted=bool(os.environ.get('PORT') or os.environ.get('RENDER'))
+ port=int(os.environ.get('PORT') or ('10000' if hosted else '8080'))
+ print(f'starting on port {port}',flush=True)
+ server=Server(('0.0.0.0' if hosted else '127.0.0.1',port),Handler)
+ print(f'ready: http://localhost:{port}/',flush=True)
+ server.serve_forever()
 
