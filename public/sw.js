@@ -1,4 +1,4 @@
-const cacheName='island-v5'
+const cacheName='island-v6'
 self.oninstall=e=>e.waitUntil((async()=>{
 const cache=await caches.open(cacheName)
 await cache.addAll(['/','/app.webmanifest','/rank.js','/data.js','/depictions.js','/chem.js','/questions.js','/solutions.js','/tools.js','/molecules.js','/lab.js','/island3d.js','/three.min.js','/icon192.png','/icon512.png'])
